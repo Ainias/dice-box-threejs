@@ -63,7 +63,7 @@ export class DiceNotation {
         // 7th group (?=@([\S ]*)|) :optional - predetermined results such as "@4,4,4" which forces the first three dice rolls to resolve as "4"
         // TODO: roll groups
 
-        let resultsregex = new RegExp(/(\b)*(\-\d+|\d+)(\b)*/, "gi"); // forced results: '1, 2, 3' or '1 2 3'
+        let resultsregex = new RegExp(/(\b)*-?\d+_?(\b)*/, "gi"); // forced results: '1, 2, 3' or '1 2 3'
         let res;
 
         let runs = 0;
@@ -210,7 +210,8 @@ export class DiceNotation {
             notation: prevNotation.notation + "+" + newNotation.notation,
             set: [...prevNotation.set, ...newNotation.set],
             totalDice: prevNotation.vectors.length + newNotation.vectors.length,
-            vectors: [...prevNotation.vectors, ...newNotation.vectors]
+            vectors: [...prevNotation.vectors, ...newNotation.vectors],
+            result: [...prevNotation.result, ...newNotation.result]
         };
 
         return newNotationVectors;

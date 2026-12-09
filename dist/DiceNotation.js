@@ -55,7 +55,7 @@ export class DiceNotation {
         // 6th group (?:\{([a-z]+),?(.*?)\}|) :optional - roll functions such as "{r,2}" indicating "reroll all 2s"
         // 7th group (?=@([\S ]*)|) :optional - predetermined results such as "@4,4,4" which forces the first three dice rolls to resolve as "4"
         // TODO: roll groups
-        let resultsregex = new RegExp(/(\b)*(\-\d+|\d+)(\b)*/, "gi"); // forced results: '1, 2, 3' or '1 2 3'
+        let resultsregex = new RegExp(/(\b)*-?\d+_?(\b)*/, "gi"); // forced results: '1, 2, 3' or '1 2 3'
         let res;
         let runs = 0;
         let breaklimit = 30;
@@ -177,7 +177,7 @@ export class DiceNotation {
     // set totalDice
     static mergeNotation(prevNotation, newNotation) {
         // let our vectors combine
-        const newNotationVectors = Object.assign(Object.assign({}, prevNotation), { constant: prevNotation.constant + newNotation.constant, notation: prevNotation.notation + "+" + newNotation.notation, set: [...prevNotation.set, ...newNotation.set], totalDice: prevNotation.vectors.length + newNotation.vectors.length, vectors: [...prevNotation.vectors, ...newNotation.vectors] });
+        const newNotationVectors = Object.assign(Object.assign({}, prevNotation), { constant: prevNotation.constant + newNotation.constant, notation: prevNotation.notation + "+" + newNotation.notation, set: [...prevNotation.set, ...newNotation.set], totalDice: prevNotation.vectors.length + newNotation.vectors.length, vectors: [...prevNotation.vectors, ...newNotation.vectors], result: [...prevNotation.result, ...newNotation.result] });
         return newNotationVectors;
     }
 }

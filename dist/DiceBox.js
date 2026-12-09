@@ -1,3 +1,14 @@
+var __rest = (this && this.__rest) || function (s, e) {
+    var t = {};
+    for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0)
+        t[p] = s[p];
+    if (s != null && typeof Object.getOwnPropertySymbols === "function")
+        for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) {
+            if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i]))
+                t[p[i]] = s[p[i]];
+        }
+    return t;
+};
 import * as CANNON from "cannon-es";
 import * as THREE from "three";
 import { THEMES } from "./const/themes.js";
@@ -11,6 +22,11 @@ import { loadSound } from "./sound/loadSound.js";
 import { hasChanged } from "./helper/hasChanged.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { PMREMGenerator } from "three";
+import { fadeMesh } from "./helper/fadeMesh.js";
+import { DiceRenderPass } from "./helper/DiceRenderPass.js";
+/**
+ * @typedef {{ pixelRatio?: number, msaaSamples?: number } & Record<string, any>} DiceBoxOptions
+ */
 const defaultConfig = {
     assetPath: "./",
     framerate: 1 / 60,
@@ -29,15 +45,22 @@ const defaultConfig = {
     baseScale: 100,
     strength: 1,
     iterationLimit: 1000,
-    onRollComplete: () => { },
-    onRerollComplete: () => { },
-    onAddDiceComplete: () => { },
-    onRemoveDiceComplete: () => { },
+    onRollComplete: () => {
+    },
+    onRerollComplete: () => {
+    },
+    onAddDiceComplete: () => {
+    },
+    onRemoveDiceComplete: () => {
+    },
     enableDiceSelection: false,
-    onDiceHover: () => { },
-    onDiceClick: () => { }
+    onDiceHover: () => {
+    },
+    onDiceClick: () => {
+    }
 };
 class DiceBox {
+    /** @param {DiceBoxOptions} options */
     constructor(element_container, options = {}) {
         this.initialized = false;
         this.container =
@@ -76,6 +99,9 @@ class DiceBox {
         this.lastSound = 0;
         this.iteration;
         this.renderer;
+        this.renderPass;
+        this.pixelRatio = options.pixelRatio;
+        this.msaaSamples = options.msaaSamples;
         this.barrier;
         this.camera;
         this.light;
@@ -125,7 +151,10 @@ class DiceBox {
     }
     async initialize() {
         // this.cannonDebugger = new CannonDebugger(this.scene,this.world)
-        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        this.renderer = new THREE.WebGLRenderer({ antialias: this.msaaSamples !== 0, alpha: true });
+        this.renderer.setPixelRatio(this.pixelRatio);
+        this.renderPass = new DiceRenderPass(this.renderer);
+        this.renderPass.setSamples(this.msaaSamples);
         this.container.appendChild(this.renderer.domElement);
         this.renderer.shadowMap.enabled = this.shadows;
         this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -156,7 +185,7 @@ class DiceBox {
         this.scene.environment = pmremGenerator.fromScene(environment).texture;
         pmremGenerator.dispose();
         this.initialized = true;
-        this.renderer.render(this.scene, this.camera);
+        this.renderPass.render(this.scene, this.camera);
         if (this.enableDiceSelection) {
             // Add mouse event listeners when dice selection is enabled
             this.container.addEventListener("mousemove", this.onMouseMove.bind(this));
@@ -285,9 +314,25 @@ class DiceBox {
             }
         }
     }
+    /** @param {DiceBoxOptions} options */
     async updateConfig(options = {}) {
+        var _a, _b;
         const { theme_colorset, theme_texture, theme_material, theme_customColorset, surface, sound_dieMaterial } = this;
-        Object.assign(this, options);
+        const { pixelRatio, msaaSamples } = options, config = __rest(options, ["pixelRatio", "msaaSamples"]);
+        Object.assign(this, config);
+        const pixelRatioChanged = hasChanged(pixelRatio, this.pixelRatio);
+        const msaaSamplesChanged = hasChanged(msaaSamples, this.msaaSamples);
+        if (pixelRatioChanged) {
+            this.pixelRatio = pixelRatio;
+            (_a = this.renderer) === null || _a === void 0 ? void 0 : _a.setPixelRatio(pixelRatio);
+        }
+        if (msaaSamplesChanged) {
+            this.msaaSamples = msaaSamples;
+            (_b = this.renderPass) === null || _b === void 0 ? void 0 : _b.setSamples(msaaSamples);
+        }
+        if ((pixelRatioChanged || msaaSamplesChanged) && this.camera) {
+            this.renderPass.render(this.scene, this.camera);
+        }
         this.theme_customColorset = options.theme_customColorset ? options.theme_customColorset : null;
         if (hasChanged(options.theme_colorset, theme_colorset) || hasChanged(options.theme_texture, theme_texture) || hasChanged(options.theme_material, theme_material) || hasChanged(options.theme_customColorset, theme_customColorset)) {
             await this.loadTheme({
@@ -370,14 +415,14 @@ class DiceBox {
         this.desk = new THREE.Mesh(new THREE.PlaneGeometry(this.display.containerWidth * 6, this.display.containerHeight * 6, 1, 1), shadowplane);
         this.desk.receiveShadow = this.shadows;
         this.scene.add(this.desk);
-        this.renderer.render(this.scene, this.camera);
+        this.renderPass.render(this.scene, this.camera);
     }
     resizeWorld() {
         const resize = () => {
-            const canvas = this.renderer.domElement;
+            const size = this.renderer.getSize(new THREE.Vector2());
             const width = this.container.clientWidth;
             const height = this.container.clientHeight;
-            const needResize = canvas.width !== width || canvas.height !== height;
+            const needResize = size.x !== width || size.y !== height;
             if (needResize) {
                 this.setDimensions(new THREE.Vector2(this.container.clientWidth, this.container.clientHeight));
             }
@@ -587,6 +632,7 @@ class DiceBox {
             dicemesh.material = this.DiceFactory.createMaterials(diceobj, 0, 0, false, num);
         }
         dicemesh.geometry = geom;
+        dicemesh.result = [];
     }
     //spawns one dicemesh object from a single vectordata object
     spawnDice(vectordata, reset = false) {
@@ -770,7 +816,7 @@ class DiceBox {
                 interact.quaternion.copy(interact.body.quaternion);
             }
         }
-        this.renderer.render(this.scene, this.camera);
+        this.renderPass.render(this.scene, this.camera);
         this.last_time = this.last_time + neededSteps * this.framerate * 1000;
         // roll finished
         if (this.running == threadid && this.throwFinished()) {
@@ -784,17 +830,17 @@ class DiceBox {
         }
         // roll not finished, keep animating
         if (this.running == threadid) {
-            ((animateCallback, tid, at, aftercall, vecs) => {
+            ((animateCallback, tid, at, aftercall) => {
                 if (!at && time_diff < this.framerate) {
                     setTimeout(() => {
                         requestAnimationFrame(() => {
-                            animateCallback.call(this, tid, aftercall, vecs);
+                            animateCallback.call(this, tid, aftercall);
                         });
                     }, (this.framerate - time_diff) * 1000);
                 }
                 else {
                     requestAnimationFrame(() => {
-                        animateCallback.call(this, tid, aftercall, vecs);
+                        animateCallback.call(this, tid, aftercall);
                     });
                 }
             }).bind(this)(this.animateThrow, threadid, this.adaptive_timestep, callback);
@@ -806,9 +852,21 @@ class DiceBox {
         let time_diff = (time - this.last_time) / 1000;
         if (time_diff > 3)
             time_diff = this.framerate;
-        this.running = false;
         this.last_time = time;
-        this.renderer.render(this.scene, this.camera);
+        let faded = true;
+        this.diceList.forEach((diceMesh, index) => {
+            const result = this.notationVectors.result[index];
+            if (!result || !result.endsWith("_")) {
+                return;
+            }
+            if (!fadeMesh(diceMesh, time_diff)) {
+                faded = false;
+            }
+        });
+        if (faded) {
+            this.running = false;
+        }
+        this.renderPass.render(this.scene, this.camera);
         if (this.running == threadid) {
             ((animateCallback, tid, at) => {
                 if (!at && time_diff < this.framerate) {
@@ -838,8 +896,7 @@ class DiceBox {
         };
         let dist = Math.sqrt(vector.x * vector.x + vector.y * vector.y) + 100;
         let boost = (Math.random() + 3) * dist * this.strength;
-        const notationVectors = this.getNotationVectors(notation, vector, boost, dist);
-        return notationVectors;
+        return this.getNotationVectors(notation, vector, boost, dist);
     }
     clearDice() {
         this.running = false;
@@ -849,9 +906,9 @@ class DiceBox {
             if (dice.body)
                 this.world.removeBody(dice.body);
         }
-        this.renderer.render(this.scene, this.camera);
+        this.renderPass.render(this.scene, this.camera);
         setTimeout(() => {
-            this.renderer.render(this.scene, this.camera);
+            this.renderPass.render(this.scene, this.camera);
         }, 100);
     }
     getDiceResults(id) {
@@ -1012,7 +1069,7 @@ class DiceBox {
                 mesh.storeRolledValue("remove");
                 results.push(this.getDiceResults(dieId));
             });
-            this.renderer.render(this.scene, this.camera);
+            this.renderPass.render(this.scene, this.camera);
             this.onRemoveDiceComplete(results);
             // dispatch an event with the results object for other UI elements to listen for
             const event = new CustomEvent("removeDiceComplete", { detail: results });

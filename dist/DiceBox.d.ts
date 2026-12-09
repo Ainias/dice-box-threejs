@@ -1,5 +1,10 @@
+export type DiceBoxOptions = {
+    pixelRatio?: number;
+    msaaSamples?: number;
+} & Record<string, any>;
 export class DiceBox {
-    constructor(element_container: any, options?: {});
+    /** @param {DiceBoxOptions} options */
+    constructor(element_container: any, options?: DiceBoxOptions);
     initialized: boolean;
     container: any;
     dimensions: THREE.Vector2;
@@ -32,6 +37,8 @@ export class DiceBox {
     lastSoundType: string;
     lastSoundStep: number;
     lastSound: number;
+    pixelRatio: number | undefined;
+    msaaSamples: number | undefined;
     box_body: {};
     bodies: any[];
     meshes: any[];
@@ -54,11 +61,13 @@ export class DiceBox {
     disableShadows(): void;
     initialize(): Promise<void>;
     renderer: THREE.WebGLRenderer | undefined;
+    renderPass: DiceRenderPass | undefined;
     makeWorldBox(): void;
     loadTheme(themeConfig: any): Promise<void>;
     colorData: any;
     loadSounds(): Promise<void>;
-    updateConfig(options?: {}): Promise<void>;
+    /** @param {DiceBoxOptions} options */
+    updateConfig(options?: DiceBoxOptions): Promise<void>;
     theme_customColorset: any;
     /**
      *
@@ -111,4 +120,5 @@ import * as THREE from "three";
 import * as CANNON from "cannon-es";
 import { DiceColors } from "./DiceColors.js";
 import { DiceFactory } from "./DiceFactory.js";
+import { DiceRenderPass } from "./helper/DiceRenderPass.js";
 import { DiceNotation } from "./DiceNotation.js";
